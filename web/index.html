@@ -35,7 +35,7 @@
     integrity="sha384-pmjIAcz2bAn0xukfxADbZIb3t8oRT9Sv0rvO+BR5Csr6Dhqq+nZs59P0pPKQJkEV" crossorigin="anonymous" />
   <link rel="stylesheet" href="https://unpkg.com/leaflet.markercluster@1.5.3/dist/MarkerCluster.Default.css"
     integrity="sha384-wgw+aLYNQ7dlhK47ZPK7FRACiq7ROZwgFNg0m04avm4CaXS+Z9Y7nMu8yNjBKYC+" crossorigin="anonymous" />
-  <link rel="stylesheet" href="./styles.css?v=20261121-2" />
+  <link rel="stylesheet" href="./styles.css?v=20261129-1" />
 </head>
 
 <body>
@@ -106,6 +106,10 @@
     <main class="main-area">
       <!-- 分頁 1：地圖 -->
       <section id="view-map" class="tab-view active" aria-label="地圖檢視">
+        <div id="visit-map-banner" class="visit-map-banner hidden" role="status" aria-live="polite">
+          <span id="visit-map-banner-text">❤️ 目前只顯示「我的拜訪清單」</span>
+          <button id="btn-exit-visit-map" class="visit-map-exit-btn" type="button">顯示全部店家</button>
+        </div>
         <div id="map" class="map-canvas"></div>
       </section>
 
@@ -129,10 +133,10 @@
         <div id="tasks-content" class="panel-stack hidden"></div>
       </section>
 
-      <!-- 分頁 4：我的（階段 5～7，需 LINE 登入） -->
-      <section id="view-me" class="tab-view" aria-label="我的點數與店家">
-        <div id="me-auth-gate" class="auth-gate"></div>
-        <div id="me-content" class="panel-stack hidden"></div>
+      <!-- 分頁 4：我的（我的拜訪清單與探店足跡，免登入即可使用） -->
+      <section id="view-me" class="tab-view" aria-label="我的拜訪清單與探店足跡">
+        <div id="me-auth-gate" class="auth-gate hidden"></div>
+        <div id="me-content" class="panel-stack"></div>
       </section>
     </main>
 
@@ -164,7 +168,10 @@
         <span>任務</span>
       </button>
       <button class="nav-btn" data-tab="me" type="button">
-        <span class="nav-icon">👤</span>
+        <span class="nav-icon-wrap">
+          <span class="nav-icon">👤</span>
+          <span id="nav-me-badge" class="nav-badge hidden" aria-label="已收藏店家數">0</span>
+        </span>
         <span>我的</span>
       </button>
     </nav>
@@ -379,7 +386,7 @@
   <script src="https://static.line-scdn.net/liff/edge/2/sdk.js" crossorigin="anonymous" defer></script>
   <script src="./seed_stores.js?v=20261120-1"></script>
   <script src="./config.js?v=20261120-5"></script>
-  <script src="./app.js?v=20261121-3"></script>
+  <script src="./app.js?v=20261129-1"></script>
 </body>
 
 </html>

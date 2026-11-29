@@ -222,6 +222,154 @@
       sharesToday: 0,
     },
     popularityMap: {},
+    activeTab: 'map',
+    visitList: {},
+    onlyVisitListOnMap: false,
+    meFilter: 'all',
+    meCityFilter: '全部',
+  };
+
+  const VISIT_LIST_STORAGE_KEY = 'tfm_visit_list_v1';
+
+  function loadVisitList() {
+    try {
+      const raw = window.localStorage.getItem(VISIT_LIST_STORAGE_KEY);
+      if (!raw) {
+        state.visitList = {};
+        return;
+      }
+      const parsed = JSON.parse(raw);
+      if (parsed && typeof parsed === 'object' && !Array.isArray(parsed)) {
+        const clean = {};
+        Object.keys(parsed).forEach((id) => {
+          const item = parsed[id];
+          if (item && typeof item === 'object' && (item.status === 'want' || item.status === 'visited')) {
+            clean[id] = {
+              status: item.status,
+              addedAt: item.addedAt || new Date().toISOString(),
+              visitedAt: item.visitedAt || '',
+              source: item.source || 'map',
+            };
+          }
+        });
+        state.visitList = clean;
+      }
+    } catch (_) {
+      state.visitList = {};
+    }
+    updateNavMeBadge();
+  }
+
+  function saveVisitList() {
+    try {
+      window.localStorage.setItem(VISIT_LIST_STORAGE_KEY, JSON.stringify(state.visitList));
+    } catch (_) {
+      showToast('瀏覽器儲存空間不足，無法儲存拜訪清單');
+    }
+    updateNavMeBadge();
+  }
+
+  function getVisitEntry(storeId) {
+    if (!storeId) return null;
+    return state.visitList[storeId] || null;
+  }
+
+  function getValidVisitEntries() {
+    const storeMap = new Map(state.allStores.map((s) => [s['編號'], s]));
+    return Object.keys(state.visitList)
+      .filter((id) => storeMap.has(id))
+      .map((id) => ({
+        store: storeMap.get(id),
+        entry: state.visitList[id],
+      }))
+      .sort((a, b) => String(b.entry.addedAt || '').localeCompare(String(a.entry.addedAt || '')));
+  }
+
+  function updateNavMeBadge() {
+    const badge = document.getElementById('nav-me-badge');
+    if (!badge) return;
+    const count = state.allStores.length > 0
+      ? getValidVisitEntries().length
+      : Object.keys(state.visitList).length;
+    badge.textContent = count > 99 ? '99+' : String(count);
+    badge.classList.toggle('hidden', count === 0);
+  }
+
+  function addToVisitList(storeId, source = 'map') {
+    if (!storeId) return false;
+    if (!state.visitList[storeId]) {
+      state.visitList[storeId] = {
+        status: 'want',
+        addedAt: new Date().toISOString(),
+        visitedAt: '',
+        source,
+      };
+      saveVisitList();
+      refreshAfterVisitListChange(storeId);
+      trackEvent('visit_list_add', { store_id: storeId, source });
+      return true;
+    }
+    return false;
+  }
+
+  function removeFromVisitList(storeId) {
+    if (!storeId || !state.visitList[storeId]) return false;
+    delete state.visitList[storeId];
+    saveVisitList();
+    if (state.onlyVisitListOnMap && getValidVisitEntries().length === 0) {
+      state.onlyVisitListOnMap = false;
+    }
+    refreshAfterVisitListChange(storeId);
+    trackEvent('visit_list_remove', { store_id: storeId });
+    return true;
+  }
+
+  function toggleVisitStore(storeId, source = 'map') {
+    if (getVisitEntry(storeId)) {
+      removeFromVisitList(storeId);
+      showToast('已從拜訪清單移除');
+      return false;
+    }
+    addToVisitList(storeId, source);
+    showToast('❤️ 已加入「我的拜訪清單」');
+    return true;
+  }
+
+  function setVisitStatus(storeId, nextStatus, source = 'map') {
+    if (!storeId) return;
+    const existing = state.visitList[storeId];
+    const now = new Date().toISOString();
+    state.visitList[storeId] = {
+      status: nextStatus === 'visited' ? 'visited' : 'want',
+      addedAt: existing ? existing.addedAt : now,
+      visitedAt: nextStatus === 'visited' ? now : '',
+      source: existing ? existing.source : source,
+    };
+    saveVisitList();
+    refreshAfterVisitListChange(storeId);
+    trackEvent('visit_list_status', { store_id: storeId, status: nextStatus });
+    showToast(nextStatus === 'visited' ? '✅ 已標記為「已踩點」' : '❤️ 已改回「想去」清單');
+  }
+
+  function refreshAfterVisitListChange(storeId) {
+    applyFilters();
+    if (state.activeTab === 'me') {
+      renderMeView();
+    }
+    if (state.activeStore && state.activeStore['編號'] === storeId) {
+      const entry = state.markersById.get(storeId);
+      openStoreDrawer(state.activeStore, entry ? entry.coords : getStoreCoords(state.activeStore), { skipPan: true, skipTrack: true });
+    }
+  }
+
+  // 預留公開介面，方便下一版「3D 夜市扭蛋機」模組直接連動拜訪清單
+  window.TFM_VISIT_LIST = {
+    add: addToVisitList,
+    remove: removeFromVisitList,
+    toggle: toggleVisitStore,
+    setStatus: setVisitStatus,
+    get: getVisitEntry,
+    getAll: getValidVisitEntries,
   };
 
   function getLevelByPoints(pts) {
@@ -555,6 +703,7 @@
         .filter((s) => VISIBLE_STATUSES.has(s['狀態']))
         .map(enrichStore);
       renderCategoryChips();
+      updateNavMeBadge();
       applyFilters();
       checkDeepLink();
       return;
@@ -565,6 +714,7 @@
       banner.classList.remove('hidden');
       state.allStores = seedList.map(enrichStore);
       renderCategoryChips();
+      updateNavMeBadge();
       applyFilters();
       checkDeepLink();
       return;
@@ -585,6 +735,7 @@
       state.allStores = seedList.map(enrichStore);
     }
     renderCategoryChips();
+    updateNavMeBadge();
     applyFilters();
     checkDeepLink();
   }
@@ -616,9 +767,22 @@
       .join('');
   }
 
+  function updateVisitMapBanner(filteredCount) {
+    const banner = document.getElementById('visit-map-banner');
+    const textEl = document.getElementById('visit-map-banner-text');
+    if (!banner || !textEl) return;
+    if (state.onlyVisitListOnMap) {
+      textEl.textContent = `❤️ 只顯示我的拜訪清單（${filteredCount} 家）`;
+      banner.classList.remove('hidden');
+    } else {
+      banner.classList.add('hidden');
+    }
+  }
+
   function applyFilters() {
     const q = state.searchQuery.trim().toLowerCase();
     const filtered = state.allStores.filter((s) => {
+      if (state.onlyVisitListOnMap && !getVisitEntry(s['編號'])) return false;
       const tags = Array.isArray(s._tags) ? s._tags : [];
       if (state.selectedCategory !== '全部' && !tags.includes(state.selectedCategory)) return false;
       if (state.selectedCity !== '全部' && s['縣市'] !== state.selectedCity) return false;
@@ -640,8 +804,11 @@
     }
 
     state.filteredStores = filtered;
-    document.getElementById('store-count-label').textContent = `已收錄 ${filtered.length} 家脆友小店`;
+    document.getElementById('store-count-label').textContent = state.onlyVisitListOnMap
+      ? `我的拜訪清單 ${filtered.length} 家`
+      : `已收錄 ${filtered.length} 家脆友小店`;
     document.getElementById('list-summary').textContent = `共 ${filtered.length} 家`;
+    updateVisitMapBanner(filtered.length);
 
     renderMarkers();
     renderList();
@@ -649,9 +816,14 @@
 
   function createWarmMarkerIcon(store) {
     const label = escHtml(store['店名'] || '');
+    const visit = getVisitEntry(store['編號']);
+    const pinClass = visit
+      ? (visit.status === 'visited' ? 'warm-marker-pin visited' : 'warm-marker-pin saved')
+      : 'warm-marker-pin';
+    const prefix = visit ? (visit.status === 'visited' ? '✅ ' : '❤️ ') : '';
     return L.divIcon({
       className: 'warm-marker-wrap',
-      html: `<div class="warm-marker-pin"></div><div class="warm-marker-label">${label}</div>`,
+      html: `<div class="${pinClass}"></div><div class="warm-marker-label">${prefix}${label}</div>`,
       iconSize: [120, 56],
       iconAnchor: [60, 32],
     });
@@ -699,11 +871,17 @@
     container.innerHTML = state.filteredStores
       .map((s) => {
         const deliveryTag = s['有沒有實體店面'] === '否' ? '<span class="badge">純宅配／網購</span>' : '';
+        const visit = getVisitEntry(s['編號']);
+        const favClass = visit ? (visit.status === 'visited' ? ' is-visited' : ' is-saved') : '';
+        const favLabel = visit ? (visit.status === 'visited' ? '✅ 已踩點' : '❤️ 想去') : '🤍 收藏';
         return `
           <article class="store-card-item" data-store-id="${escHtml(s['編號'])}">
             <div class="card-top">
               <h3 class="card-title">${escHtml(s['店名'])}</h3>
-              ${statusBadgeHtml(s['狀態'])}
+              <div class="card-top-right">
+                ${statusBadgeHtml(s['狀態'])}
+                <button class="card-fav-btn${favClass}" type="button" data-fav-id="${escHtml(s['編號'])}" aria-label="收藏或取消收藏">${favLabel}</button>
+              </div>
             </div>
             <div class="badges">
               ${(s._tags || [s['類別']]).map((t) => `<span class="badge badge-cat">${escHtml(t)}</span>`).join('')}
@@ -716,6 +894,14 @@
         `;
       })
       .join('');
+
+    container.querySelectorAll('.card-fav-btn').forEach((btn) => {
+      btn.addEventListener('click', (e) => {
+        e.stopPropagation();
+        const id = btn.getAttribute('data-fav-id');
+        toggleVisitStore(id, 'list');
+      });
+    });
 
     container.querySelectorAll('.store-card-item').forEach((card) => {
       card.addEventListener('click', () => {
@@ -730,7 +916,7 @@
     });
   }
 
-  function openStoreDrawer(store, coords) {
+  function openStoreDrawer(store, coords, options = {}) {
     state.activeStore = store;
     const drawer = document.getElementById('store-drawer');
     const content = document.getElementById('drawer-content');
@@ -760,6 +946,10 @@
         : `<p class="card-meta">📞 ${escHtml(store['電話'])}</p>`)
       : '';
 
+    const visit = getVisitEntry(store['編號']);
+    const isSaved = Boolean(visit);
+    const isVisited = Boolean(visit && visit.status === 'visited');
+
     content.innerHTML = `
       <div class="card-top" style="padding-right:32px;">
         <h3 class="card-title">${escHtml(store['店名'])}</h3>
@@ -775,6 +965,15 @@
       ${store['營業時間'] ? `<p class="card-meta">🕒 ${escHtml(store['營業時間'])}</p>` : ''}
       ${phoneHtml}
 
+      <div class="drawer-visit-bar">
+        <button class="visit-btn ${isSaved ? 'saved' : ''}" id="btn-drawer-fav" type="button">
+          ${isSaved ? '❤️ 已在拜訪清單（點此移除）' : '🤍 加入拜訪清單'}
+        </button>
+        <button class="visit-btn ${isVisited ? 'visited-active' : 'visited'}" id="btn-drawer-visited" type="button">
+          ${isVisited ? '✅ 已踩點' : '✓ 標記已踩點'}
+        </button>
+      </div>
+
       <div class="drawer-actions">
         <button class="action-btn primary ${threadsUrl ? '' : 'disabled'}" id="btn-visit-threads" type="button" ${threadsUrl ? '' : 'disabled'}>去 Threads</button>
         <button class="action-btn ${igUrl ? '' : 'disabled'}" id="btn-visit-ig" type="button" ${igUrl ? '' : 'disabled'}>去 IG</button>
@@ -788,16 +987,25 @@
 
     drawer.classList.remove('hidden');
 
-    trackEvent('view_store', {
-      store_id: store['編號'],
-      store_name: store['店名'],
-      store_category: store['類別'],
-      store_city: store['縣市'],
-    });
+    if (!options.skipTrack) {
+      trackEvent('view_store', {
+        store_id: store['編號'],
+        store_name: store['店名'],
+        store_category: store['類別'],
+        store_city: store['縣市'],
+      });
+    }
 
-    if (coords && state.map) {
+    if (coords && state.map && !options.skipPan) {
       state.map.setView([coords.lat, coords.lng], coords.exact ? 15 : 12, { animate: true });
     }
+
+    document.getElementById('btn-drawer-fav').addEventListener('click', () => {
+      toggleVisitStore(store['編號'], 'map');
+    });
+    document.getElementById('btn-drawer-visited').addEventListener('click', () => {
+      setVisitStatus(store['編號'], isVisited ? 'want' : 'visited', 'map');
+    });
 
     if (threadsUrl) {
       document.getElementById('btn-visit-threads').addEventListener('click', () => visitStoreExternal(store, threadsUrl, 'threads'));
@@ -967,6 +1175,7 @@
   }
 
   function switchTab(tabName) {
+    state.activeTab = tabName;
     document.querySelectorAll('.nav-btn[data-tab]').forEach((btn) => {
       btn.classList.toggle('active', btn.getAttribute('data-tab') === tabName);
     });
@@ -974,6 +1183,12 @@
       const el = document.getElementById(`view-${t}`);
       if (el) el.classList.toggle('active', t === tabName);
     });
+    const showExploreChrome = tabName === 'map' || tabName === 'list';
+    const filterBar = document.querySelector('.filter-bar');
+    const fabBar = document.querySelector('.fab-bar');
+    if (filterBar) filterBar.classList.toggle('hidden', !showExploreChrome);
+    if (fabBar) fabBar.classList.toggle('hidden', !showExploreChrome);
+
     const drawer = document.getElementById('store-drawer');
     if (drawer && tabName !== 'map') {
       drawer.classList.add('hidden');
@@ -1220,6 +1435,15 @@
       state.activeStore = null;
     });
 
+    const btnExitVisitMap = document.getElementById('btn-exit-visit-map');
+    if (btnExitVisitMap) {
+      btnExitVisitMap.addEventListener('click', () => {
+        state.onlyVisitListOnMap = false;
+        applyFilters();
+        showToast('已切換回顯示全部店家');
+      });
+    }
+
     document.getElementById('btn-open-form').addEventListener('click', () => {
       document.getElementById('submit-form').classList.remove('hidden');
       document.getElementById('form-success').classList.add('hidden');
@@ -1366,15 +1590,244 @@
     const content = document.getElementById('tasks-content');
     gate.classList.remove('hidden');
     content.classList.add('hidden');
-    renderWipGate('tasks-auth-gate', '任務功能研發中', '每日互推任務與本週脆友小店排行目前正在研發中，現階段無須登入即可免費瀏覽地圖、搜尋附近與登錄店家！');
+    renderWipGate('tasks-auth-gate', '🎰 夜市扭蛋 & 探店任務即將解鎖', '下一版將把「3D 台味夜市扭蛋機」搬進這裡！選你住的縣市就能隨機抽店領取探店任務。現在可以先去地圖或清單收藏想去的店，到「👤 我的」管理你的拜訪清單！');
   }
 
   function renderMeView() {
     const gate = document.getElementById('me-auth-gate');
     const content = document.getElementById('me-content');
-    gate.classList.remove('hidden');
-    content.classList.add('hidden');
-    renderWipGate('me-auth-gate', '個人頁面研發中', '「我的」個人頁面與店家認領管理功能目前正在研發中，現階段無須任何帳號登入，歡迎直接免費登錄與分享店家！');
+    if (gate) gate.classList.add('hidden');
+    if (!content) return;
+    content.classList.remove('hidden');
+
+    const entries = getValidVisitEntries();
+    const totalCount = entries.length;
+    const wantCount = entries.filter((x) => x.entry.status === 'want').length;
+    const visitedCount = entries.filter((x) => x.entry.status === 'visited').length;
+    const cityCounts = new Map();
+    entries.forEach(({ store }) => {
+      const c = store['縣市'] || '未分類';
+      cityCounts.set(c, (cityCounts.get(c) || 0) + 1);
+    });
+    const cityCount = cityCounts.size;
+
+    if (state.meCityFilter !== '全部' && !cityCounts.has(state.meCityFilter)) {
+      state.meCityFilter = '全部';
+    }
+
+    const visibleEntries = entries.filter(({ store, entry }) => {
+      if (state.meFilter === 'want' && entry.status !== 'want') return false;
+      if (state.meFilter === 'visited' && entry.status !== 'visited') return false;
+      if (state.meCityFilter !== '全部' && store['縣市'] !== state.meCityFilter) return false;
+      return true;
+    });
+
+    const cityOptionsHtml = [
+      `<option value="全部" ${state.meCityFilter === '全部' ? 'selected' : ''}>全部縣市 (${totalCount})</option>`,
+      ...[...cityCounts.entries()]
+        .sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0], 'zh-Hant'))
+        .map(([city, cnt]) => `<option value="${escHtml(city)}" ${state.meCityFilter === city ? 'selected' : ''}>${escHtml(city)} (${cnt})</option>`),
+    ].join('');
+
+    let listSectionHtml = '';
+    if (totalCount === 0) {
+      listSectionHtml = `
+        <div class="me-empty-card">
+          <div class="me-empty-icon" aria-hidden="true">🍜</div>
+          <h3>還沒建立你的拜訪清單</h3>
+          <p>逛地圖或清單時點一下「🤍 收藏」，就能把想吃的獨立小店收進這裡，免登入即可自動保存在這支手機上！</p>
+          <div class="me-empty-actions">
+            <button class="action-btn primary" type="button" data-me-go="map">🗺️ 去地圖逛逛</button>
+            <button class="action-btn" type="button" data-me-go="list">📋 去清單找店</button>
+          </div>
+        </div>
+      `;
+    } else if (visibleEntries.length === 0) {
+      listSectionHtml = `
+        <div class="me-empty-card">
+          <h3>這個篩選條件下還沒有店家</h3>
+          <p>試著切換回「全部」或其他縣市看看你的口袋名單。</p>
+          <div class="me-empty-actions">
+            <button class="action-btn" type="button" id="btn-me-reset-filter">顯示全部收藏</button>
+          </div>
+        </div>
+      `;
+    } else {
+      listSectionHtml = `
+        <div class="visit-list-stack">
+          ${visibleEntries
+            .map(({ store, entry }) => {
+              const isVisited = entry.status === 'visited';
+              const coords = getStoreCoords(store);
+              let navUrl = '';
+              if (store['有沒有實體店面'] !== '否' && store['地址']) {
+                const q = `${store['縣市']}${store['區']}${store['地址']} ${store['店名']}`;
+                navUrl = `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(q)}`;
+              } else if (coords && coords.exact) {
+                navUrl = `https://www.google.com/maps/search/?api=1&query=${coords.lat},${coords.lng}`;
+              }
+              return `
+                <article class="visit-item-card ${isVisited ? 'is-visited' : ''}" data-visit-id="${escHtml(store['編號'])}">
+                  <div class="card-top">
+                    <h3 class="card-title">${escHtml(store['店名'])}</h3>
+                    <span class="visit-status-pill ${isVisited ? 'visited' : 'want'}">
+                      ${isVisited ? '✅ 已踩點' : '❤️ 想去'}
+                    </span>
+                  </div>
+                  <div class="badges">
+                    ${(store._tags || [store['類別']]).map((t) => `<span class="badge badge-cat">${escHtml(t)}</span>`).join('')}
+                    <span class="badge">${escHtml(store['縣市'])}${escHtml(store['區'])}</span>
+                  </div>
+                  ${store['一句話介紹'] ? `<p class="card-intro">${escHtml(store['一句話介紹'])}</p>` : ''}
+                  ${store['營業時間'] ? `<p class="card-meta">🕒 ${escHtml(store['營業時間'])}</p>` : ''}
+                  <div class="visit-item-actions">
+                    <button class="visit-mini-btn ${isVisited ? '' : 'primary'}" type="button" data-me-toggle-status="${escHtml(store['編號'])}">
+                      ${isVisited ? '↩️ 改回想去' : '✅ 標記已踩點'}
+                    </button>
+                    <button class="visit-mini-btn" type="button" data-me-open-map="${escHtml(store['編號'])}">📍 地圖看位置</button>
+                    ${navUrl ? `<a class="visit-mini-btn" href="${navUrl}" target="_blank" rel="noopener noreferrer">🧭 導航</a>` : ''}
+                    <button class="visit-mini-btn danger" type="button" data-me-remove="${escHtml(store['編號'])}">移除</button>
+                  </div>
+                </article>
+              `;
+            })
+            .join('')}
+        </div>
+      `;
+    }
+
+    content.innerHTML = `
+      <section class="me-hero-card">
+        <div class="me-hero-head">
+          <div>
+            <h2 class="me-hero-title">❤️ 我的拜訪清單</h2>
+            <p class="me-hero-sub">免登入自動存在本機瀏覽器，幫你記住每一間想吃與已踩點的脆友小店。</p>
+          </div>
+        </div>
+        <div class="me-stats-grid">
+          <div class="me-stat-box">
+            <span class="me-stat-num">${totalCount}</span>
+            <span class="me-stat-label">已收藏</span>
+          </div>
+          <div class="me-stat-box">
+            <span class="me-stat-num rose">${wantCount}</span>
+            <span class="me-stat-label">想去</span>
+          </div>
+          <div class="me-stat-box">
+            <span class="me-stat-num ok">${visitedCount}</span>
+            <span class="me-stat-label">已踩點</span>
+          </div>
+          <div class="me-stat-box">
+            <span class="me-stat-num">${cityCount}</span>
+            <span class="me-stat-label">涵蓋縣市</span>
+          </div>
+        </div>
+        <div class="me-hero-actions">
+          <button id="btn-me-show-on-map" class="me-map-btn" type="button" ${totalCount === 0 ? 'disabled' : ''}>
+            📍 在地圖只看我的拜訪清單 (${totalCount})
+          </button>
+        </div>
+      </section>
+
+      ${totalCount > 0 ? `
+        <section class="me-filter-bar" aria-label="篩選我的拜訪清單">
+          <div class="me-filter-chips">
+            <button class="me-filter-chip ${state.meFilter === 'all' ? 'active' : ''}" type="button" data-me-filter="all">全部 (${totalCount})</button>
+            <button class="me-filter-chip ${state.meFilter === 'want' ? 'active' : ''}" type="button" data-me-filter="want">❤️ 想去 (${wantCount})</button>
+            <button class="me-filter-chip ${state.meFilter === 'visited' ? 'active' : ''}" type="button" data-me-filter="visited">✅ 已踩點 (${visitedCount})</button>
+          </div>
+          <select id="me-city-select" class="me-city-select" aria-label="篩選清單縣市">
+            ${cityOptionsHtml}
+          </select>
+        </section>
+      ` : ''}
+
+      ${listSectionHtml}
+
+      <section class="me-roadmap-card" aria-label="即將推出功能預告">
+        <div class="me-roadmap-item">
+          <strong>🎰 下集預告：3D 夜市扭蛋機</strong><br />
+          點底部「🎯 任務」即將解鎖！選你住的縣市轉一顆扭蛋，直接把隨機抽到的獨立小店收進這份清單。
+        </div>
+        <div class="me-roadmap-item">
+          <strong>☁️ 跨裝置同步 & 店家認領管理</strong><br />
+          LINE 帳號串接準備中，上線後可將本機拜訪清單一鍵同步到帳號。
+        </div>
+      </section>
+    `;
+
+    const showOnMapBtn = document.getElementById('btn-me-show-on-map');
+    if (showOnMapBtn && totalCount > 0) {
+      showOnMapBtn.addEventListener('click', () => {
+        state.onlyVisitListOnMap = true;
+        state.selectedCategory = '全部';
+        state.selectedCity = state.meCityFilter !== '全部' ? state.meCityFilter : '全部';
+        state.searchQuery = '';
+        const citySelect = document.getElementById('city-filter');
+        const searchInput = document.getElementById('search-input');
+        if (citySelect) citySelect.value = state.selectedCity;
+        if (searchInput) searchInput.value = '';
+        renderCategoryChips();
+        switchTab('map');
+        applyFilters();
+        showToast('📍 地圖已切換為只顯示你的拜訪清單');
+      });
+    }
+
+    content.querySelectorAll('[data-me-filter]').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        state.meFilter = btn.getAttribute('data-me-filter') || 'all';
+        renderMeView();
+      });
+    });
+
+    const meCitySelect = document.getElementById('me-city-select');
+    if (meCitySelect) {
+      meCitySelect.addEventListener('change', (e) => {
+        state.meCityFilter = e.target.value;
+        renderMeView();
+      });
+    }
+
+    const resetFilterBtn = document.getElementById('btn-me-reset-filter');
+    if (resetFilterBtn) {
+      resetFilterBtn.addEventListener('click', () => {
+        state.meFilter = 'all';
+        state.meCityFilter = '全部';
+        renderMeView();
+      });
+    }
+
+    content.querySelectorAll('[data-me-go]').forEach((btn) => {
+      btn.addEventListener('click', () => switchTab(btn.getAttribute('data-me-go')));
+    });
+
+    content.querySelectorAll('[data-me-toggle-status]').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        const id = btn.getAttribute('data-me-toggle-status');
+        const cur = getVisitEntry(id);
+        setVisitStatus(id, cur && cur.status === 'visited' ? 'want' : 'visited', 'me');
+      });
+    });
+
+    content.querySelectorAll('[data-me-open-map]').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        const id = btn.getAttribute('data-me-open-map');
+        const store = state.allStores.find((x) => x['編號'] === id);
+        if (!store) return;
+        const entry = state.markersById.get(id);
+        switchTab('map');
+        openStoreDrawer(store, entry ? entry.coords : getStoreCoords(store));
+      });
+    });
+
+    content.querySelectorAll('[data-me-remove]').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        const id = btn.getAttribute('data-me-remove');
+        removeFromVisitList(id);
+        showToast('已從拜訪清單移除');
+      });
+    });
   }
 
   async function initLiff() {
@@ -1405,6 +1858,7 @@
     initAnalytics();
     renderLaunchDateBanner();
     initVisitCounter();
+    loadVisitList();
     document.getElementById('rules-inline-body').innerHTML = PUBLIC_RULES_HTML;
     document.getElementById('rules-modal-body').innerHTML = PUBLIC_RULES_HTML;
     populateCitySelects();
