@@ -201,6 +201,7 @@
     filteredStores: [],
     selectedCategory: '全部',
     selectedCity: '全部',
+    selectedDistrict: '全部',
     searchQuery: '',
     sortBy: 'newest',
     activeStore: null,
@@ -690,6 +691,40 @@
     });
   }
 
+  function renderDistrictSelect() {
+    const districtFilter = document.getElementById('district-filter');
+    if (!districtFilter) return;
+
+    if (state.selectedCity === '全部') {
+      state.selectedDistrict = '全部';
+      districtFilter.innerHTML = '<option value="全部">全部區域</option>';
+      districtFilter.value = '全部';
+      districtFilter.disabled = true;
+      return;
+    }
+
+    const counts = new Map();
+    state.allStores.forEach((s) => {
+      if (s['縣市'] !== state.selectedCity) return;
+      const dist = String(s['區'] || '').trim();
+      if (dist) counts.set(dist, (counts.get(dist) || 0) + 1);
+    });
+
+    const districts = [...counts.entries()]
+      .sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0], 'zh-Hant'));
+
+    if (state.selectedDistrict !== '全部' && !counts.has(state.selectedDistrict)) {
+      state.selectedDistrict = '全部';
+    }
+
+    districtFilter.innerHTML = [
+      '<option value="全部">全部區域</option>',
+      ...districts.map(([dist, count]) => `<option value="${escHtml(dist)}">${escHtml(dist)} (${count})</option>`),
+    ].join('');
+    districtFilter.value = state.selectedDistrict;
+    districtFilter.disabled = districts.length === 0;
+  }
+
   async function loadStores() {
     const csvUrl = (cfg.SHEET_CSV_URL || '').trim();
     const isDemo = !csvUrl || csvUrl === '__SHEET_CSV_URL__';
@@ -704,6 +739,7 @@
         .map(enrichStore);
       renderCategoryChips();
       updateNavMeBadge();
+      renderDistrictSelect();
       applyFilters();
       checkDeepLink();
       return;
@@ -715,6 +751,7 @@
       state.allStores = seedList.map(enrichStore);
       renderCategoryChips();
       updateNavMeBadge();
+      renderDistrictSelect();
       applyFilters();
       checkDeepLink();
       return;
@@ -736,6 +773,7 @@
     }
     renderCategoryChips();
     updateNavMeBadge();
+    renderDistrictSelect();
     applyFilters();
     checkDeepLink();
   }
@@ -786,6 +824,7 @@
       const tags = Array.isArray(s._tags) ? s._tags : [];
       if (state.selectedCategory !== '全部' && !tags.includes(state.selectedCategory)) return false;
       if (state.selectedCity !== '全部' && s['縣市'] !== state.selectedCity) return false;
+      if (state.selectedCity !== '全部' && state.selectedDistrict !== '全部' && s['區'] !== state.selectedDistrict) return false;
       if (q) {
         const hay = `${s['店名']} ${s['一句話介紹']} ${s['縣市']} ${s['區']} ${tags.join(' ')}`.toLowerCase();
         if (!hay.includes(q)) return false;
@@ -1348,6 +1387,7 @@
           store_city: newStore['縣市'],
         });
         renderCategoryChips();
+        renderDistrictSelect();
         applyFilters();
 
         document.getElementById('success-id').textContent = data.id || '已送出';
@@ -1412,7 +1452,15 @@
 
     document.getElementById('city-filter').addEventListener('change', (e) => {
       state.selectedCity = e.target.value;
+      state.selectedDistrict = '全部';
+      renderDistrictSelect();
       trackEvent('filter_city', { city: state.selectedCity });
+      applyFilters();
+    });
+
+    document.getElementById('district-filter').addEventListener('change', (e) => {
+      state.selectedDistrict = e.target.value;
+      trackEvent('filter_district', { city: state.selectedCity, district: state.selectedDistrict });
       applyFilters();
     });
 

@@ -35,7 +35,7 @@
     integrity="sha384-pmjIAcz2bAn0xukfxADbZIb3t8oRT9Sv0rvO+BR5Csr6Dhqq+nZs59P0pPKQJkEV" crossorigin="anonymous" />
   <link rel="stylesheet" href="https://unpkg.com/leaflet.markercluster@1.5.3/dist/MarkerCluster.Default.css"
     integrity="sha384-wgw+aLYNQ7dlhK47ZPK7FRACiq7ROZwgFNg0m04avm4CaXS+Z9Y7nMu8yNjBKYC+" crossorigin="anonymous" />
-  <link rel="stylesheet" href="./styles.css?v=20261129-1" />
+  <link rel="stylesheet" href="./styles.css?v=20261130-1" />
 </head>
 
 <body>
@@ -92,6 +92,9 @@
       <div class="filter-row-2">
         <select id="city-filter" aria-label="篩選縣市">
           <option value="全部">全部縣市</option>
+        </select>
+        <select id="district-filter" aria-label="篩選鄉鎮市區" disabled>
+          <option value="全部">全部區域</option>
         </select>
         <input id="search-input" type="search" placeholder="搜尋店名、介紹或地區..." aria-label="搜尋店家" />
       </div>
@@ -386,7 +389,7 @@
   <script src="https://static.line-scdn.net/liff/edge/2/sdk.js" crossorigin="anonymous" defer></script>
   <script src="./seed_stores.js?v=20261120-1"></script>
   <script src="./config.js?v=20261120-5"></script>
-  <script src="./app.js?v=20261129-1"></script>
+  <script src="./app.js?v=20261130-1"></script>
 </body>
 
 </html>
