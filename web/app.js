@@ -356,6 +356,8 @@
     applyFilters();
     if (state.activeTab === 'me') {
       renderMeView();
+    } else if (state.activeTab === 'tasks' && window.TFM_GACHA && typeof window.TFM_GACHA.syncVisitList === 'function') {
+      window.TFM_GACHA.syncVisitList();
     }
     if (state.activeStore && state.activeStore['編號'] === storeId) {
       const entry = state.markersById.get(storeId);
@@ -363,7 +365,7 @@
     }
   }
 
-  // 預留公開介面，方便下一版「3D 夜市扭蛋機」模組直接連動拜訪清單
+  // 預留公開介面，方便「3D 夜市扭蛋機」等擴充模組直接連動拜訪清單
   window.TFM_VISIT_LIST = {
     add: addToVisitList,
     remove: removeFromVisitList,
@@ -371,6 +373,26 @@
     setStatus: setVisitStatus,
     get: getVisitEntry,
     getAll: getValidVisitEntries,
+  };
+
+  function openStoreOnMapById(storeId) {
+    const store = state.allStores.find((x) => x['編號'] === storeId);
+    if (!store) return;
+    const entry = state.markersById.get(storeId);
+    switchTab('map');
+    openStoreDrawer(store, entry ? entry.coords : getStoreCoords(store));
+  }
+
+  window.TFM_APP = {
+    getAllStores: () => state.allStores,
+    getStoreCoords,
+    openStoreOnMap: openStoreOnMapById,
+    showToast,
+    trackEvent,
+    escHtml,
+    isValidSocialHandle,
+    switchTab,
+    CITY_CENTERS,
   };
 
   function getLevelByPoints(pts) {
@@ -1204,6 +1226,15 @@
     const hashRaw = String(window.location.hash || '').replace(/^#/, '');
     const hashParams = new URLSearchParams(hashRaw);
     const searchParams = new URLSearchParams(window.location.search);
+
+    const mode = (hashParams.get('mode') || searchParams.get('mode') || '').trim().toLowerCase();
+    const cityParam = (hashParams.get('city') || searchParams.get('city') || '').trim();
+    if (mode === 'gacha') {
+      state.pendingGachaCity = cityParam;
+      switchTab('tasks');
+      return;
+    }
+
     const targetId = (hashParams.get('store') || searchParams.get('store') || '').trim();
     if (!targetId) return;
     const store = state.allStores.find((s) => s['編號'] === targetId);
@@ -1214,7 +1245,11 @@
   }
 
   function switchTab(tabName) {
+    const prevTab = state.activeTab;
     state.activeTab = tabName;
+    if (prevTab === 'tasks' && tabName !== 'tasks' && window.TFM_GACHA && typeof window.TFM_GACHA.pause === 'function') {
+      window.TFM_GACHA.pause();
+    }
     document.querySelectorAll('.nav-btn[data-tab]').forEach((btn) => {
       btn.classList.toggle('active', btn.getAttribute('data-tab') === tabName);
     });
@@ -1633,12 +1668,64 @@
     gate.querySelector('[data-back-map]').addEventListener('click', () => switchTab('map'));
   }
 
+  let gachaScriptPromise = null;
+
+  function loadGachaModule() {
+    if (window.TFM_GACHA) return Promise.resolve(window.TFM_GACHA);
+    if (!gachaScriptPromise) {
+      gachaScriptPromise = import('./gacha.js?v=20261201-1')
+        .then((mod) => mod.default || window.TFM_GACHA)
+        .catch((err) => {
+          gachaScriptPromise = null;
+          throw err;
+        });
+    }
+    return gachaScriptPromise;
+  }
+
   function renderTasksView() {
     const gate = document.getElementById('tasks-auth-gate');
     const content = document.getElementById('tasks-content');
-    gate.classList.remove('hidden');
-    content.classList.add('hidden');
-    renderWipGate('tasks-auth-gate', '🎰 夜市扭蛋 & 探店任務即將解鎖', '下一版將把「3D 台味夜市扭蛋機」搬進這裡！選你住的縣市就能隨機抽店領取探店任務。現在可以先去地圖或清單收藏想去的店，到「👤 我的」管理你的拜訪清單！');
+    if (gate) gate.classList.add('hidden');
+    if (!content) return;
+    content.classList.remove('hidden');
+
+    if (!window.TFM_GACHA) {
+      content.innerHTML = `
+        <div class="gacha-loading-box">
+          <div class="gacha-loading-spinner" aria-hidden="true"></div>
+          <p>正在啟動 3D 夜市扭蛋機...</p>
+        </div>
+      `;
+    }
+
+    loadGachaModule()
+      .then((gacha) => {
+        if (state.activeTab !== 'tasks') return;
+        const initCity = state.pendingGachaCity || '';
+        state.pendingGachaCity = '';
+        if (gacha && typeof gacha.mount === 'function') {
+          gacha.mount(content, { initialCity: initCity });
+        }
+      })
+      .catch((err) => {
+        console.error('載入 3D 夜市扭蛋機失敗:', err);
+        content.innerHTML = `
+          <div class="me-empty-card">
+            <div class="me-empty-icon">🎰</div>
+            <h3>扭蛋機暫時無法啟動</h3>
+            <p>請檢查網路連線後重試，或先回地圖逛逛。</p>
+            <div class="me-empty-actions">
+              <button class="action-btn primary" type="button" id="btn-gacha-retry">重新啟動</button>
+              <button class="action-btn" type="button" id="btn-gacha-back-map">回地圖</button>
+            </div>
+          </div>
+        `;
+        const retryBtn = document.getElementById('btn-gacha-retry');
+        if (retryBtn) retryBtn.addEventListener('click', () => renderTasksView());
+        const backBtn = document.getElementById('btn-gacha-back-map');
+        if (backBtn) backBtn.addEventListener('click', () => switchTab('map'));
+      });
   }
 
   function renderMeView() {
@@ -1792,10 +1879,13 @@
 
       ${listSectionHtml}
 
-      <section class="me-roadmap-card" aria-label="即將推出功能預告">
-        <div class="me-roadmap-item">
-          <strong>🎰 下集預告：3D 夜市扭蛋機</strong><br />
-          點底部「🎯 任務」即將解鎖！選你住的縣市轉一顆扭蛋，直接把隨機抽到的獨立小店收進這份清單。
+      <section class="me-roadmap-card" aria-label="延伸玩法與功能">
+        <div class="me-roadmap-item me-roadmap-row">
+          <div>
+            <strong>🎰 不知道吃什麼？試試 3D 夜市扭蛋機</strong><br />
+            選你住的縣市轉一顆扭蛋，抽到的獨立小店可以直接收進這份拜訪清單。
+          </div>
+          <button class="visit-mini-btn primary" type="button" data-me-go="tasks">去轉蛋</button>
         </div>
         <div class="me-roadmap-item">
           <strong>☁️ 跨裝置同步 & 店家認領管理</strong><br />

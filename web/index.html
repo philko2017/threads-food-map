@@ -35,7 +35,7 @@
     integrity="sha384-pmjIAcz2bAn0xukfxADbZIb3t8oRT9Sv0rvO+BR5Csr6Dhqq+nZs59P0pPKQJkEV" crossorigin="anonymous" />
   <link rel="stylesheet" href="https://unpkg.com/leaflet.markercluster@1.5.3/dist/MarkerCluster.Default.css"
     integrity="sha384-wgw+aLYNQ7dlhK47ZPK7FRACiq7ROZwgFNg0m04avm4CaXS+Z9Y7nMu8yNjBKYC+" crossorigin="anonymous" />
-  <link rel="stylesheet" href="./styles.css?v=20261130-1" />
+  <link rel="stylesheet" href="./styles.css?v=20261201-1" />
 </head>
 
 <body>
@@ -130,10 +130,10 @@
         <div id="store-list" class="store-list"></div>
       </section>
 
-      <!-- 分頁 3：任務（階段 6～7，需 LINE 登入） -->
-      <section id="view-tasks" class="tab-view" aria-label="互推任務與排行">
-        <div id="tasks-auth-gate" class="auth-gate"></div>
-        <div id="tasks-content" class="panel-stack hidden"></div>
+      <!-- 分頁 3：任務（v2 解鎖：3D 夜市扭蛋機，按需載入 Three.js） -->
+      <section id="view-tasks" class="tab-view" aria-label="3D 夜市扭蛋機與探店任務">
+        <div id="tasks-auth-gate" class="auth-gate hidden"></div>
+        <div id="tasks-content" class="panel-stack"></div>
       </section>
 
       <!-- 分頁 4：我的（我的拜訪清單與探店足跡，免登入即可使用） -->
@@ -167,8 +167,8 @@
         <span>清單</span>
       </button>
       <button class="nav-btn" data-tab="tasks" type="button">
-        <span class="nav-icon">🎯</span>
-        <span>任務</span>
+        <span class="nav-icon">🎰</span>
+        <span>扭蛋</span>
       </button>
       <button class="nav-btn" data-tab="me" type="button">
         <span class="nav-icon-wrap">
@@ -389,7 +389,7 @@
   <script src="https://static.line-scdn.net/liff/edge/2/sdk.js" crossorigin="anonymous" defer></script>
   <script src="./seed_stores.js?v=20261120-1"></script>
   <script src="./config.js?v=20261120-5"></script>
-  <script src="./app.js?v=20261130-1"></script>
+  <script src="./app.js?v=20261201-1"></script>
 </body>
 
 </html>
