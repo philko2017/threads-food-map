@@ -199,7 +199,7 @@
   const state = {
     allStores: [],
     filteredStores: [],
-    selectedCategory: '全部',
+    selectedCategories: [],
     selectedCity: '全部',
     selectedDistrict: '全部',
     searchQuery: '',
@@ -814,15 +814,15 @@
       .sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0], 'zh-Hant'))
       .map(([cat]) => cat);
 
-    if (state.selectedCategory !== '全部' && !counts.has(state.selectedCategory)) {
-      state.selectedCategory = '全部';
-    }
+    state.selectedCategories = state.selectedCategories.filter((cat) => counts.has(cat));
 
     const chips = ['全部', ...categories];
     container.innerHTML = chips
       .map((cat) => {
-        const active = state.selectedCategory === cat ? ' active' : '';
-        return `<button class="chip${active}" data-category="${escHtml(cat)}" type="button">${escHtml(cat)}</button>`;
+        const isActive = cat === '全部'
+          ? state.selectedCategories.length === 0
+          : state.selectedCategories.includes(cat);
+        return `<button class="chip${isActive ? ' active' : ''}" data-category="${escHtml(cat)}" type="button" aria-pressed="${isActive ? 'true' : 'false'}">${escHtml(cat)}</button>`;
       })
       .join('');
   }
@@ -844,7 +844,7 @@
     const filtered = state.allStores.filter((s) => {
       if (state.onlyVisitListOnMap && !getVisitEntry(s['編號'])) return false;
       const tags = Array.isArray(s._tags) ? s._tags : [];
-      if (state.selectedCategory !== '全部' && !tags.includes(state.selectedCategory)) return false;
+      if (state.selectedCategories.length > 0 && !state.selectedCategories.some((cat) => tags.includes(cat))) return false;
       if (state.selectedCity !== '全部' && s['縣市'] !== state.selectedCity) return false;
       if (state.selectedCity !== '全部' && state.selectedDistrict !== '全部' && s['區'] !== state.selectedDistrict) return false;
       if (q) {
@@ -1478,10 +1478,19 @@
     document.getElementById('category-chips').addEventListener('click', (e) => {
       const btn = e.target.closest('.chip');
       if (!btn) return;
-      document.querySelectorAll('.chip').forEach((c) => c.classList.remove('active'));
-      btn.classList.add('active');
-      state.selectedCategory = btn.getAttribute('data-category');
-      trackEvent('filter_category', { category: state.selectedCategory });
+      const cat = btn.getAttribute('data-category');
+      if (cat === '全部') {
+        state.selectedCategories = [];
+      } else {
+        const idx = state.selectedCategories.indexOf(cat);
+        if (idx >= 0) {
+          state.selectedCategories.splice(idx, 1);
+        } else {
+          state.selectedCategories.push(cat);
+        }
+      }
+      renderCategoryChips();
+      trackEvent('filter_category', { category: state.selectedCategories.join(',') || '全部' });
       applyFilters();
     });
 
@@ -1898,14 +1907,16 @@
     if (showOnMapBtn && totalCount > 0) {
       showOnMapBtn.addEventListener('click', () => {
         state.onlyVisitListOnMap = true;
-        state.selectedCategory = '全部';
+        state.selectedCategories = [];
         state.selectedCity = state.meCityFilter !== '全部' ? state.meCityFilter : '全部';
+        state.selectedDistrict = '全部';
         state.searchQuery = '';
         const citySelect = document.getElementById('city-filter');
         const searchInput = document.getElementById('search-input');
         if (citySelect) citySelect.value = state.selectedCity;
         if (searchInput) searchInput.value = '';
         renderCategoryChips();
+        renderDistrictSelect();
         switchTab('map');
         applyFilters();
         showToast('📍 地圖已切換為只顯示你的拜訪清單');
