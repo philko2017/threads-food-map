@@ -5,9 +5,12 @@
   const VISIBLE_STATUSES = new Set(['確認中', '已確認', '待修改']);
   const GENERIC_CATEGORIES = new Set(['小吃', '餐廳', '甜點', '伴手禮', '酒吧居酒屋', '']);
 
+  const PINNED_CATEGORIES = ['愛心公益', '寵物中途'];
+
   function normalizeSingleTag(tag) {
     const t = String(tag || '').trim();
     if (!t) return '';
+    if (t === '公益小店' || t === '愛心公益') return '愛心公益';
     if (t === '麵線' || t === '素麵線' || t === '麵線糊' || t.includes('麵線')) return '麵線';
     if (t === '古早味美食') return '古早味點心';
     if (t === '港式創意私房料理') return '異國美食';
@@ -811,7 +814,15 @@
       });
     });
     const categories = [...counts.entries()]
-      .sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0], 'zh-Hant'))
+      .sort((a, b) => {
+        const pa = PINNED_CATEGORIES.indexOf(a[0]);
+        const pb = PINNED_CATEGORIES.indexOf(b[0]);
+        if (pa !== -1 || pb !== -1) {
+          if (pa !== -1 && pb !== -1) return pa - pb;
+          return pa !== -1 ? -1 : 1;
+        }
+        return b[1] - a[1] || a[0].localeCompare(b[0], 'zh-Hant');
+      })
       .map(([cat]) => cat);
 
     state.selectedCategories = state.selectedCategories.filter((cat) => counts.has(cat));
