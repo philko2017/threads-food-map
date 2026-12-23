@@ -1069,6 +1069,8 @@ function renderRevealPopup() {
   const rawThreads = (store['Threads 帳號'] || '').trim().replace(/^@+/, '');
   const threadsHandle = app.isValidSocialHandle && app.isValidSocialHandle(rawThreads) ? rawThreads : '';
   const threadsUrl = threadsHandle ? `https://www.threads.net/@${encodeURIComponent(threadsHandle)}` : '';
+  const recDish = app.getRecommendedDish ? app.getRecommendedDish(store) : (String(store['推薦餐點'] || '').trim() || '等待老闆來推薦');
+  const hasRecDish = app.hasRecommendedDish ? app.hasRecommendedDish(store) : Boolean(String(store['推薦餐點'] || '').trim());
 
   popup.classList.remove('hidden');
   popup.innerHTML = `
@@ -1087,6 +1089,10 @@ function renderRevealPopup() {
         <div class="gacha-reveal-row">
           <dt>類型</dt>
           <dd>${esc(typeText)}</dd>
+        </div>
+        <div class="gacha-reveal-row">
+          <dt>推薦餐點</dt>
+          <dd>${hasRecDish ? esc(recDish) : `<span class="gacha-reveal-empty">${esc(recDish)}</span>`}</dd>
         </div>
         <div class="gacha-reveal-row">
           <dt>Threads</dt>
@@ -1179,6 +1185,7 @@ function renderResultCard() {
         <div><span>Threads</span><strong>${threadsHandle ? `<a href="${threadsUrl}" target="_blank" rel="noopener noreferrer">@${esc(threadsHandle)}</a>` : '尚無提供'}</strong></div>
       </div>
       ${store['一句話介紹'] ? `<p class="card-intro">${esc(store['一句話介紹'])}</p>` : ''}
+      ${app.renderRecommendedHtml ? app.renderRecommendedHtml(store) : `<p class="card-recommended"><span class="rec-label">🍽️ 推薦餐點：</span><span class="rec-val">${esc(String(store['推薦餐點'] || '').trim() || '等待老闆來推薦')}</span></p>`}
       ${store['營業時間'] ? `<p class="card-meta">🕒 ${esc(store['營業時間'])}</p>` : ''}
 
       <div class="gacha-result-actions">

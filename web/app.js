@@ -125,6 +125,7 @@
       'Threads 帳號': 'its.all.good.73',
       'IG 帳號': 'its.all.good.73',
       '一句話介紹': '自家烘焙淺焙豆與肉桂捲',
+      '推薦餐點': '淺焙手沖單品、肉桂捲',
       '電話': '02-2700-0001',
       '營業時間': '10:00-19:00',
       '緯度': '25.0418',
@@ -395,6 +396,9 @@
     escHtml,
     isValidSocialHandle,
     switchTab,
+    getRecommendedDish,
+    hasRecommendedDish,
+    renderRecommendedHtml,
     CITY_CENTERS,
   };
 
@@ -543,6 +547,25 @@
     } catch (err) {
       console.warn('載入瀏覽計數器失敗:', err);
     }
+  }
+
+  const DEFAULT_RECOMMENDED_TEXT = '等待老闆來推薦';
+
+  function getRecommendedDish(store) {
+    const val = String((store && store['推薦餐點']) || '').trim();
+    return val || DEFAULT_RECOMMENDED_TEXT;
+  }
+
+  function hasRecommendedDish(store) {
+    const val = String((store && store['推薦餐點']) || '').trim();
+    return Boolean(val && val !== DEFAULT_RECOMMENDED_TEXT);
+  }
+
+  function renderRecommendedHtml(store) {
+    const hasRec = hasRecommendedDish(store);
+    const text = hasRec ? String(store['推薦餐點']).trim() : DEFAULT_RECOMMENDED_TEXT;
+    const cls = hasRec ? 'card-recommended' : 'card-recommended is-empty';
+    return `<p class="${cls}"><span class="rec-label">🍽️ 推薦餐點：</span><span class="rec-val">${escHtml(text)}</span></p>`;
   }
 
   function escHtml(str) {
@@ -859,7 +882,7 @@
       if (state.selectedCity !== '全部' && s['縣市'] !== state.selectedCity) return false;
       if (state.selectedCity !== '全部' && state.selectedDistrict !== '全部' && s['區'] !== state.selectedDistrict) return false;
       if (q) {
-        const hay = `${s['店名']} ${s['一句話介紹']} ${s['縣市']} ${s['區']} ${tags.join(' ')}`.toLowerCase();
+        const hay = `${s['店名']} ${s['一句話介紹']} ${s['推薦餐點'] || ''} ${s['縣市']} ${s['區']} ${tags.join(' ')}`.toLowerCase();
         if (!hay.includes(q)) return false;
       }
       return true;
@@ -961,6 +984,7 @@
               ${deliveryTag}
             </div>
             ${s['一句話介紹'] ? `<p class="card-intro">${escHtml(s['一句話介紹'])}</p>` : ''}
+            ${renderRecommendedHtml(s)}
             <p class="card-meta">${s['營業時間'] ? '🕒 ' + escHtml(s['營業時間']) : ''}</p>
           </article>
         `;
@@ -1033,6 +1057,7 @@
         ${store['等級徽章'] ? `<span class="badge badge-level">${escHtml(store['等級徽章'])}</span>` : ''}
       </div>
       ${store['一句話介紹'] ? `<p class="card-intro">${escHtml(store['一句話介紹'])}</p>` : ''}
+      ${renderRecommendedHtml(store)}
       <p class="card-meta">📍 ${addressLine}</p>
       ${store['營業時間'] ? `<p class="card-meta">🕒 ${escHtml(store['營業時間'])}</p>` : ''}
       ${phoneHtml}
@@ -1305,6 +1330,8 @@
     const addressReq = document.getElementById('address-req');
     const introInput = document.getElementById('f-intro');
     const introCount = document.getElementById('intro-count');
+    const recInput = document.getElementById('f-recommended');
+    const recCount = document.getElementById('recommended-count');
     const tagChipsBox = document.getElementById('f-category-chips');
     const customTagInput = document.getElementById('f-category-custom');
     const hiddenCategoryInput = document.getElementById('f-category');
@@ -1347,6 +1374,13 @@
       introCount.textContent = `${len} / 30`;
     });
 
+    if (recInput && recCount) {
+      recInput.addEventListener('input', () => {
+        const len = [...recInput.value.trim()].length;
+        recCount.textContent = `${len} / 60`;
+      });
+    }
+
     form.addEventListener('submit', async (e) => {
       e.preventDefault();
       errorBox.classList.add('hidden');
@@ -1364,6 +1398,7 @@
         'Threads 帳號': String(fd.get('Threads 帳號') || '').trim().replace(/^@+/, ''),
         'IG 帳號': String(fd.get('IG 帳號') || '').trim().replace(/^@+/, ''),
         '一句話介紹': String(fd.get('一句話介紹') || '').trim(),
+        '推薦餐點': String(fd.get('推薦餐點') || '').trim(),
         '電話': String(fd.get('電話') || '').trim(),
         '營業時間': String(fd.get('營業時間') || '').trim(),
         '同意聲明': document.getElementById('f-consent').checked,
@@ -1390,6 +1425,9 @@
       }
       if ([...payload['一句話介紹']].length > 30) {
         return showFormError('一句話介紹最多 30 個字');
+      }
+      if ([...payload['推薦餐點']].length > 60) {
+        return showFormError('推薦餐點最多 60 個字');
       }
 
       const webhookUrl = (cfg.SUBMIT_WEBHOOK_URL || '').trim();
@@ -1444,6 +1482,7 @@
           tagChipsBox.querySelectorAll('.form-tag-chip.active').forEach((c) => c.classList.remove('active'));
         }
         introCount.textContent = '0 / 30';
+        if (recCount) recCount.textContent = '0 / 60';
       } catch (err) {
         showFormError(err.message || '網路異常，請稍後再試');
       } finally {
@@ -1693,7 +1732,7 @@
   function loadGachaModule() {
     if (window.TFM_GACHA) return Promise.resolve(window.TFM_GACHA);
     if (!gachaScriptPromise) {
-      gachaScriptPromise = import('./gacha.js?v=20261201-1')
+      gachaScriptPromise = import('./gacha.js?v=20261223-1')
         .then((mod) => mod.default || window.TFM_GACHA)
         .catch((err) => {
           gachaScriptPromise = null;
@@ -1834,6 +1873,7 @@
                     <span class="badge">${escHtml(store['縣市'])}${escHtml(store['區'])}</span>
                   </div>
                   ${store['一句話介紹'] ? `<p class="card-intro">${escHtml(store['一句話介紹'])}</p>` : ''}
+                  ${renderRecommendedHtml(store)}
                   ${store['營業時間'] ? `<p class="card-meta">🕒 ${escHtml(store['營業時間'])}</p>` : ''}
                   <div class="visit-item-actions">
                     <button class="visit-mini-btn ${isVisited ? '' : 'primary'}" type="button" data-me-toggle-status="${escHtml(store['編號'])}">

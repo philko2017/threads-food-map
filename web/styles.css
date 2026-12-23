@@ -409,6 +409,32 @@ body {
   line-height: 1.45;
 }
 
+.card-recommended {
+  margin: 7px 0 0;
+  padding: 5px 9px;
+  border-radius: 8px;
+  background: #fff7ed;
+  border: 1px solid #fed7aa;
+  font-size: 12.5px;
+  line-height: 1.45;
+  color: #9a3412;
+}
+
+.card-recommended .rec-label {
+  font-weight: 700;
+}
+
+.card-recommended.is-empty {
+  background: #fafaf9;
+  border-style: dashed;
+  border-color: #d6d3d1;
+  color: #78716c;
+}
+
+.card-recommended.is-empty .rec-label {
+  font-weight: 600;
+}
+
 .card-meta {
   margin: 6px 0 0;
   font-size: 12px;
