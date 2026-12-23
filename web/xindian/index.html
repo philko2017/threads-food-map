@@ -1,0 +1,392 @@
+<!doctype html>
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
+<title>新店區脆友美食地圖｜3D 立體紙雕版</title>
+<meta name="description" content="以手作立體紙雕書風格呈現新北市新店區獨立小店美食地圖，收錄碧潭、七張、大坪林、央北與安坑人氣小店。">
+<link rel="icon" href="data:,">
+<style>
+  :root {
+    --paper: #f7efe0;
+    --paper-deep: #eadcc3;
+    --ink: #2f2118;
+    --ink-soft: #6a5543;
+    --accent: #b84739;
+    --teal: #3f8e92;
+    --amber: #d97c3a;
+    --green: #3b8756;
+    --gold: #c99838;
+  }
+  * { box-sizing: border-box; }
+  html, body {
+    margin: 0;
+    height: 100%;
+    overflow: hidden;
+    background: #dad2be;
+    font-family: -apple-system, BlinkMacSystemFont, "Noto Sans TC", "PingFang TC", "Microsoft JhengHei", sans-serif;
+    color: var(--ink);
+  }
+  canvas {
+    display: block;
+    width: 100%;
+    height: 100%;
+    touch-action: none;
+    cursor: grab;
+  }
+  canvas:active { cursor: grabbing; }
+
+  /* 手作紙卡 UI 元件 */
+  .paper-ui {
+    position: fixed;
+    inset: 0;
+    pointer-events: none;
+    z-index: 10;
+  }
+  .paper-card {
+    pointer-events: auto;
+    background: var(--paper);
+    border: 2px solid var(--ink);
+    box-shadow: 0 4px 0 rgba(47, 33, 24, 0.22), 0 10px 24px rgba(47, 33, 24, 0.16);
+    border-radius: 12px;
+  }
+
+  .top-bar {
+    position: fixed;
+    top: 14px;
+    left: 14px;
+    right: 14px;
+    display: flex;
+    justify-content: space-between;
+    align-items: flex-start;
+    gap: 10px;
+    flex-wrap: wrap;
+    pointer-events: none;
+  }
+
+  .brand-box {
+    padding: 10px 14px;
+    display: flex;
+    align-items: center;
+    gap: 10px;
+  }
+  .brand-title {
+    font-size: 16px;
+    font-weight: 800;
+    letter-spacing: 0.03em;
+    line-height: 1.25;
+  }
+  .brand-sub {
+    font-size: 12px;
+    color: var(--ink-soft);
+    margin-top: 2px;
+  }
+  .back-link {
+    display: inline-flex;
+    align-items: center;
+    padding: 5px 10px;
+    font-size: 12px;
+    font-weight: 700;
+    color: var(--ink);
+    background: var(--paper-deep);
+    border: 1.5px solid var(--ink);
+    border-radius: 8px;
+    text-decoration: none;
+    white-space: nowrap;
+  }
+  .back-link:hover { background: #e3d1b0; }
+
+  .tool-row {
+    display: flex;
+    gap: 8px;
+    flex-wrap: wrap;
+    align-items: center;
+    pointer-events: none;
+  }
+  .btn {
+    pointer-events: auto;
+    appearance: none;
+    border: 2px solid var(--ink);
+    background: var(--paper);
+    color: var(--ink);
+    font-family: inherit;
+    font-size: 13px;
+    font-weight: 700;
+    padding: 7px 12px;
+    border-radius: 10px;
+    cursor: pointer;
+    box-shadow: 0 3px 0 rgba(47, 33, 24, 0.22);
+    transition: transform 0.12s ease, background 0.12s ease;
+    white-space: nowrap;
+  }
+  .btn:hover { background: #fff7e9; transform: translateY(-1px); }
+  .btn:active { transform: translateY(1px); box-shadow: 0 1px 0 rgba(47, 33, 24, 0.22); }
+  .btn.primary { background: var(--accent); color: #fff8ee; }
+  .btn.primary:hover { background: #c95243; }
+  .btn.active { background: var(--ink); color: var(--paper); }
+
+  .mood-group {
+    pointer-events: auto;
+    display: inline-flex;
+    background: var(--paper);
+    border: 2px solid var(--ink);
+    border-radius: 10px;
+    overflow: hidden;
+    box-shadow: 0 3px 0 rgba(47, 33, 24, 0.22);
+  }
+  .mood-btn {
+    border: 0;
+    border-right: 1.5px solid var(--ink);
+    background: transparent;
+    color: var(--ink);
+    font-family: inherit;
+    font-size: 12px;
+    font-weight: 700;
+    padding: 7px 10px;
+    cursor: pointer;
+  }
+  .mood-btn:last-child { border-right: 0; }
+  .mood-btn.active { background: var(--ink); color: var(--paper); }
+
+  .filter-bar {
+    position: fixed;
+    left: 14px;
+    right: 14px;
+    bottom: 14px;
+    display: flex;
+    justify-content: center;
+    pointer-events: none;
+  }
+  .filter-scroll {
+    pointer-events: auto;
+    display: flex;
+    gap: 8px;
+    overflow-x: auto;
+    max-width: 100%;
+    padding: 6px 10px;
+    background: rgba(247, 239, 224, 0.92);
+    border: 2px solid var(--ink);
+    border-radius: 999px;
+    box-shadow: 0 4px 0 rgba(47, 33, 24, 0.2);
+  }
+  .chip {
+    appearance: none;
+    border: 1.5px solid var(--ink);
+    background: var(--paper);
+    color: var(--ink);
+    font-family: inherit;
+    font-size: 12px;
+    font-weight: 700;
+    padding: 5px 12px;
+    border-radius: 999px;
+    cursor: pointer;
+    white-space: nowrap;
+  }
+  .chip.active { background: var(--ink); color: var(--paper); }
+  .chip[data-group="snack"].active { background: var(--amber); border-color: var(--ink); color: #fff; }
+  .chip[data-group="cafe"].active { background: var(--teal); border-color: var(--ink); color: #fff; }
+  .chip[data-group="izakaya"].active { background: var(--accent); border-color: var(--ink); color: #fff; }
+  .chip[data-group="world"].active { background: var(--gold); border-color: var(--ink); color: #fff; }
+
+  /* 店家詳情紙卡 */
+  .store-modal {
+    position: fixed;
+    right: 16px;
+    bottom: 72px;
+    width: min(360px, calc(100vw - 32px));
+    padding: 16px;
+    display: none;
+    animation: popUpCard 0.24s cubic-bezier(0.22, 1.25, 0.36, 1);
+  }
+  .store-modal.open { display: block; }
+  @keyframes popUpCard {
+    from { opacity: 0; transform: translateY(16px) scale(0.96); }
+    to { opacity: 1; transform: translateY(0) scale(1); }
+  }
+  .modal-head {
+    display: flex;
+    justify-content: space-between;
+    align-items: flex-start;
+    gap: 8px;
+  }
+  .cat-tag {
+    display: inline-block;
+    font-size: 11px;
+    font-weight: 800;
+    padding: 2px 8px;
+    border-radius: 6px;
+    border: 1.5px solid var(--ink);
+    background: var(--paper-deep);
+    margin-bottom: 6px;
+  }
+  .store-name {
+    margin: 0;
+    font-size: 18px;
+    font-weight: 800;
+    line-height: 1.3;
+  }
+  .close-btn {
+    border: 1.5px solid var(--ink);
+    background: var(--paper-deep);
+    color: var(--ink);
+    width: 28px;
+    height: 28px;
+    border-radius: 8px;
+    font-weight: 800;
+    cursor: pointer;
+    flex-shrink: 0;
+  }
+  .store-addr {
+    margin: 6px 0 8px;
+    font-size: 12px;
+    color: var(--ink-soft);
+  }
+  .store-intro {
+    margin: 0 0 10px;
+    font-size: 14px;
+    line-height: 1.55;
+  }
+  .rec-box {
+    background: #fff7e6;
+    border: 1.5px dashed var(--amber);
+    border-radius: 8px;
+    padding: 8px 10px;
+    font-size: 13px;
+    margin-bottom: 12px;
+  }
+  .rec-label {
+    font-weight: 800;
+    color: var(--accent);
+    margin-right: 4px;
+  }
+  .modal-actions {
+    display: flex;
+    gap: 8px;
+    flex-wrap: wrap;
+  }
+  .modal-actions a {
+    flex: 1;
+    text-align: center;
+    text-decoration: none;
+    padding: 8px 10px;
+    border-radius: 9px;
+    border: 1.5px solid var(--ink);
+    font-size: 13px;
+    font-weight: 700;
+  }
+  .act-threads { background: var(--ink); color: var(--paper); }
+  .act-map { background: var(--teal); color: #fff; }
+  .modal-nav {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    margin-top: 10px;
+    padding-top: 10px;
+    border-top: 1px dashed rgba(47, 33, 24, 0.25);
+    font-size: 12px;
+    color: var(--ink-soft);
+  }
+  .nav-mini {
+    border: 1.5px solid var(--ink);
+    background: var(--paper-deep);
+    color: var(--ink);
+    border-radius: 7px;
+    padding: 3px 9px;
+    font-size: 12px;
+    font-weight: 700;
+    cursor: pointer;
+  }
+
+  .hint-pill {
+    position: fixed;
+    left: 50%;
+    bottom: 64px;
+    transform: translateX(-50%);
+    background: rgba(47, 33, 24, 0.78);
+    color: #fff6e4;
+    padding: 5px 12px;
+    border-radius: 999px;
+    font-size: 12px;
+    pointer-events: none;
+    white-space: nowrap;
+  }
+
+  @media (max-width: 640px) {
+    .brand-box { padding: 8px 10px; }
+    .brand-title { font-size: 14px; }
+    .store-modal { left: 14px; right: 14px; width: auto; bottom: 68px; }
+    .hint-pill { display: none; }
+  }
+</style>
+<script type="importmap">
+{
+  "imports": {
+    "three": "https://cdn.jsdelivr.net/npm/three@0.187.0/build/three.module.js",
+    "papercraft/": "./papercraft/"
+  }
+}
+</script>
+</head>
+<body>
+  <div class="paper-ui">
+    <div class="top-bar">
+      <div class="paper-card brand-box">
+        <a class="back-link" href="../index.html">← 全台地圖</a>
+        <div>
+          <div class="brand-title">新店區脆友美食地圖</div>
+          <div class="brand-sub" id="storeCount">載入紙雕小店中…</div>
+        </div>
+      </div>
+
+      <div class="tool-row">
+        <div class="mood-group" role="group" aria-label="光影時段">
+          <button class="mood-btn active" data-mood="day">☀️ 日間</button>
+          <button class="mood-btn" data-mood="dusk">🌇 黃昏</button>
+          <button class="mood-btn" data-mood="night">🌙 深夜</button>
+        </div>
+        <button class="btn" id="btnFold">📖 摺疊紙書</button>
+        <button class="btn primary" id="btnGacha">🎲 隨機抽一家</button>
+      </div>
+    </div>
+
+    <div class="hint-pill" id="hint">拖曳移動視角 · 滾輪縮放 · 點擊立體小店看推薦餐點</div>
+
+    <div class="paper-card store-modal" id="storeModal">
+      <div class="modal-head">
+        <div>
+          <span class="cat-tag" id="mCat">類別</span>
+          <h2 class="store-name" id="mName">店名</h2>
+        </div>
+        <button class="close-btn" id="mClose" aria-label="關閉">✕</button>
+      </div>
+      <div class="store-addr" id="mAddr">地址</div>
+      <p class="store-intro" id="mIntro">介紹</p>
+      <div class="rec-box">
+        <span class="rec-label">老闆親推必點：</span>
+        <span id="mRec">等待老闆來推薦</span>
+      </div>
+      <div class="modal-actions">
+        <a id="mThreads" href="#" target="_blank" rel="noopener">Threads 帳號</a>
+        <a id="mMap" href="#" target="_blank" rel="noopener">Google Maps 導航</a>
+      </div>
+      <div class="modal-nav">
+        <button class="nav-mini" id="mPrev">← 上一家</button>
+        <span id="mIndex">1 / 18</span>
+        <button class="nav-mini" id="mNext">下一家 →</button>
+      </div>
+    </div>
+
+    <div class="filter-bar">
+      <div class="filter-scroll" id="filterBar">
+        <button class="chip active" data-group="all">全部小店</button>
+        <button class="chip" data-group="snack">🍜 小吃便當</button>
+        <button class="chip" data-group="cafe">☕ 咖啡早午餐</button>
+        <button class="chip" data-group="izakaya">🍢 串燒宵夜</button>
+        <button class="chip" data-group="world">🍕 異國日料披薩</button>
+      </div>
+    </div>
+  </div>
+
+  <script type="module" src="./scene.js"></script>
+</body>
+</html>
