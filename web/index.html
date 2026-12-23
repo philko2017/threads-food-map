@@ -35,7 +35,7 @@
     integrity="sha384-pmjIAcz2bAn0xukfxADbZIb3t8oRT9Sv0rvO+BR5Csr6Dhqq+nZs59P0pPKQJkEV" crossorigin="anonymous" />
   <link rel="stylesheet" href="https://unpkg.com/leaflet.markercluster@1.5.3/dist/MarkerCluster.Default.css"
     integrity="sha384-wgw+aLYNQ7dlhK47ZPK7FRACiq7ROZwgFNg0m04avm4CaXS+Z9Y7nMu8yNjBKYC+" crossorigin="anonymous" />
-  <link rel="stylesheet" href="./styles.css?v=20261223-1" />
+  <link rel="stylesheet" href="./styles.css?v=20261223-2" />
 </head>
 
 <body>
@@ -116,7 +116,12 @@
         <div id="map" class="map-canvas"></div>
       </section>
 
-      <!-- 分頁 2：清單 -->
+      <!-- 分頁 2：紙雕地圖（台灣 319 鄉鎮總覽） -->
+      <section id="view-papercraft" class="tab-view" aria-label="台灣 319 鄉鎮紙雕地圖">
+        <div id="papercraft-content" class="pc-host"></div>
+      </section>
+
+      <!-- 分頁 3：清單 -->
       <section id="view-list" class="tab-view" aria-label="清單檢視">
         <div class="list-toolbar">
           <span id="list-summary">共 0 家</span>
@@ -156,11 +161,15 @@
       <button id="btn-open-form" class="fab-btn fab-submit" type="button">＋ 免費登錄我的店</button>
     </div>
 
-    <!-- 底部導覽列（計畫書 4 分頁：地圖、清單、任務、我的） -->
-    <nav class="bottom-nav bottom-nav-4" aria-label="主導覽">
+    <!-- 底部導覽列（5 分頁：地圖、紙雕地圖、清單、扭蛋、我的） -->
+    <nav class="bottom-nav bottom-nav-5" aria-label="主導覽">
       <button class="nav-btn active" data-tab="map" type="button">
         <span class="nav-icon">🗺️</span>
         <span>地圖</span>
+      </button>
+      <button class="nav-btn" data-tab="papercraft" type="button">
+        <span class="nav-icon">✂️</span>
+        <span>紙雕地圖</span>
       </button>
       <button class="nav-btn" data-tab="list" type="button">
         <span class="nav-icon">📋</span>
@@ -394,7 +403,7 @@
   <script src="https://static.line-scdn.net/liff/edge/2/sdk.js" crossorigin="anonymous" defer></script>
   <script src="./seed_stores.js?v=20261120-1"></script>
   <script src="./config.js?v=20261120-5"></script>
-  <script src="./app.js?v=20261223-1"></script>
+  <script src="./app.js?v=20261223-2"></script>
 </body>
 
 </html>

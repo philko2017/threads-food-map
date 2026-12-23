@@ -824,6 +824,11 @@
     renderDistrictSelect();
     applyFilters();
     checkDeepLink();
+    if (state.activeTab === 'papercraft') {
+      import('./papercraft-map.js?v=20261223-2')
+        .then((mod) => mod.mountPapercraftOverview(document.getElementById('papercraft-content'), () => state.allStores))
+        .catch(() => {});
+    }
   }
 
   function renderCategoryChips() {
@@ -1289,7 +1294,7 @@
     document.querySelectorAll('.nav-btn[data-tab]').forEach((btn) => {
       btn.classList.toggle('active', btn.getAttribute('data-tab') === tabName);
     });
-    ['map', 'list', 'tasks', 'me'].forEach((t) => {
+    ['map', 'papercraft', 'list', 'tasks', 'me'].forEach((t) => {
       const el = document.getElementById(`view-${t}`);
       if (el) el.classList.toggle('active', t === tabName);
     });
@@ -1306,6 +1311,10 @@
     }
     if (tabName === 'map' && state.map) {
       setTimeout(() => state.map.invalidateSize(), 60);
+    } else if (tabName === 'papercraft') {
+      import('./papercraft-map.js?v=20261223-2')
+        .then((mod) => mod.mountPapercraftOverview(document.getElementById('papercraft-content'), () => state.allStores))
+        .catch((err) => console.error('載入紙雕地圖失敗:', err));
     } else if (tabName === 'tasks') {
       renderTasksView();
     } else if (tabName === 'me') {
@@ -2065,6 +2074,10 @@
     initMap();
     initForm();
     bindEvents();
+    const urlTab = new URLSearchParams(window.location.search).get('tab');
+    if (['map', 'papercraft', 'list', 'tasks', 'me'].includes(urlTab)) {
+      switchTab(urlTab);
+    }
     loadStores();
   }
 

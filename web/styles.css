@@ -869,9 +869,261 @@ body {
 }
 
 
-/* 4 分頁導覽與階段 4～7 擴充樣式 */
+/* 4/5 分頁導覽與階段 4～7 擴充樣式 */
 .bottom-nav-4 {
   grid-template-columns: repeat(4, 1fr);
+}
+.bottom-nav-5 {
+  grid-template-columns: repeat(5, 1fr);
+  width: 100%;
+  max-width: 100vw;
+}
+.bottom-nav-5 .nav-btn {
+  min-width: 0;
+  font-size: 11px;
+  padding: 6px 2px;
+}
+
+/* 台灣 319 鄉鎮紙雕總覽地圖 */
+#view-papercraft.active {
+  display: flex;
+  flex-direction: column;
+  height: 100%;
+  background: #e6ddc8;
+}
+.pc-host {
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+}
+.pc-wrap {
+  position: relative;
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+}
+.pc-header {
+  background: #f7efe0;
+  border-bottom: 2px solid #2f2118;
+  padding: 10px 14px;
+  z-index: 2;
+}
+.pc-title-row {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+.pc-title {
+  margin: 0;
+  font-size: 16px;
+  font-weight: 800;
+  color: #2f2118;
+}
+.pc-sub {
+  margin: 2px 0 0;
+  font-size: 12px;
+  color: #6a5543;
+}
+.pc-unlocked-bar {
+  display: flex;
+  gap: 6px;
+  flex-wrap: wrap;
+}
+.pc-unlock-pill {
+  appearance: none;
+  border: 1.5px solid #2f2118;
+  background: #d95f3b;
+  color: #fff8ee;
+  font-size: 12px;
+  font-weight: 700;
+  padding: 5px 10px;
+  border-radius: 999px;
+  cursor: pointer;
+  box-shadow: 0 2px 0 rgba(47, 33, 24, 0.25);
+}
+.pc-legend {
+  display: flex;
+  gap: 12px;
+  margin-top: 8px;
+  font-size: 11px;
+  color: #5a4636;
+  flex-wrap: wrap;
+}
+.pc-legend span {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+}
+.pc-dot {
+  display: inline-block;
+  width: 11px;
+  height: 11px;
+  border-radius: 3px;
+  border: 1px solid #2f2118;
+}
+.pc-dot-unlocked { background: #d95f3b; }
+.pc-dot-has { background: #e8cfa6; }
+.pc-dot-empty { background: #efe7d6; }
+
+.pc-stage {
+  position: relative;
+  flex: 1;
+  min-height: 0;
+  overflow: hidden;
+  background: radial-gradient(circle at 50% 45%, #dfeadf 0%, #c9dbcc 100%);
+}
+.pc-loading {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 14px;
+  font-weight: 700;
+  color: #5a4636;
+}
+.pc-svg {
+  width: 100%;
+  height: 100%;
+  display: block;
+  touch-action: none;
+  cursor: grab;
+}
+.pc-svg:active { cursor: grabbing; }
+.pc-town {
+  fill: #efe7d6;
+  stroke: #9c8a74;
+  stroke-width: 0.45;
+  cursor: pointer;
+  transition: fill 0.15s ease;
+}
+.pc-town.is-has-stores {
+  fill: #e8cfa6;
+}
+.pc-town.is-unlocked {
+  fill: #d95f3b;
+  stroke: #2f2118;
+  stroke-width: 1.2;
+}
+.pc-town.is-selected {
+  stroke: #2f2118;
+  stroke-width: 1.6;
+  fill: #f0825f;
+}
+.pc-county-border {
+  fill: none;
+  stroke: #6a5543;
+  stroke-width: 0.9;
+  pointer-events: none;
+}
+.pc-zoom-controls {
+  position: absolute;
+  right: 12px;
+  top: 12px;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+.pc-zbtn {
+  width: 38px;
+  height: 36px;
+  border: 1.5px solid #2f2118;
+  border-radius: 9px;
+  background: #f7efe0;
+  color: #2f2118;
+  font-size: 15px;
+  font-weight: 800;
+  cursor: pointer;
+  box-shadow: 0 2px 0 rgba(47, 33, 24, 0.22);
+}
+.pc-zreset {
+  font-size: 11px;
+}
+.pc-drawer {
+  position: absolute;
+  left: 12px;
+  right: 12px;
+  bottom: 74px;
+  background: #f7efe0;
+  border: 2px solid #2f2118;
+  border-radius: 14px;
+  padding: 14px 16px;
+  box-shadow: 0 5px 0 rgba(47, 33, 24, 0.22), 0 12px 24px rgba(47, 33, 24, 0.18);
+  z-index: 5;
+}
+.pc-drawer.hidden { display: none; }
+.pc-drawer-close {
+  position: absolute;
+  top: 10px;
+  right: 10px;
+  width: 28px;
+  height: 28px;
+  border: 1.5px solid #2f2118;
+  border-radius: 8px;
+  background: #eadcc3;
+  color: #2f2118;
+  font-weight: 800;
+  cursor: pointer;
+}
+.pc-d-badge {
+  display: inline-block;
+  font-size: 11px;
+  font-weight: 800;
+  padding: 2px 8px;
+  border-radius: 6px;
+  border: 1.5px solid #2f2118;
+  background: #eadcc3;
+  color: #2f2118;
+  margin-bottom: 6px;
+}
+.pc-d-badge.is-unlocked {
+  background: #d95f3b;
+  color: #fff8ee;
+}
+.pc-d-title {
+  margin: 0 0 6px;
+  font-size: 17px;
+  font-weight: 800;
+  color: #2f2118;
+}
+.pc-d-desc {
+  margin: 0 0 12px;
+  font-size: 13px;
+  line-height: 1.5;
+  color: #5a4636;
+}
+.pc-d-actions {
+  display: flex;
+  gap: 8px;
+}
+.pc-go-btn {
+  display: block;
+  width: 100%;
+  text-align: center;
+  text-decoration: none;
+  padding: 10px 14px;
+  border-radius: 10px;
+  border: 2px solid #2f2118;
+  background: #d95f3b;
+  color: #fff8ee;
+  font-size: 14px;
+  font-weight: 800;
+  box-shadow: 0 3px 0 rgba(47, 33, 24, 0.22);
+}
+.pc-sec-btn {
+  width: 100%;
+  padding: 9px 12px;
+  border-radius: 10px;
+  border: 1.5px solid #2f2118;
+  background: #eadcc3;
+  color: #2f2118;
+  font-size: 13px;
+  font-weight: 700;
+  cursor: pointer;
 }
 
 .panel-stack {
