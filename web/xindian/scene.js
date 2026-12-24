@@ -3,7 +3,7 @@ import * as P2 from 'papercraft/lib/paperkit-2d.js';
 import { boxFold, platform, makeCard } from 'papercraft/lib/paperkit-3d.js';
 import { createLife } from 'papercraft/lib/paper-life.js';
 import { createHarness } from './harness.js';
-import { loadXindianStores } from './stores.js';
+import { loadXindianStores } from './stores.js?v=20261224-1';
 
 // ---- 1. 新店溪畔立體紙雕色票（手作品牌專屬，非複製範例） ----
 const C = {
